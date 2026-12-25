@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "dataset": "re2-ob",
+  "dataset_revision": "zenodo-14590730 / RCAEval-1.12.3",
+  "full_dataset_n_cases": 90,
+  "fault_types": [
+    "cpu",
+    "delay",
+    "disk",
+    "loss",
+    "mem",
+    "socket"
+  ],
+  "scored_case_ids": [
+    "re2-ob-0004",
+    "re2-ob-0002",
+    "re2-ob-0024",
+    "re2-ob-0006",
+    "re2-ob-0003",
+    "re2-ob-0001",
+    "re2-ob-0005",
+    "re2-ob-0010",
+    "re2-ob-0026",
+    "re2-ob-0008",
+    "re2-ob-0021",
+    "re2-ob-0007"
+  ],
+  "dev_case_ids": [
+    "re2-ob-0009",
+    "re2-ob-0014",
+    "re2-ob-0027"
+  ],
+  "scored_distribution": {
+    "cpu": 2,
+    "delay": 2,
+    "disk": 2,
+    "loss": 2,
+    "mem": 2,
+    "socket": 2
+  },
+  "frozen": true
+}

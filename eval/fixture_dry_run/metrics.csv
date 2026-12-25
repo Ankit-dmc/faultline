@@ -1,0 +1,5 @@
+config,is_fixture,is_subset_benchmark,n_cases,n_answered,n_completed,n_abstained,n_failed,n_degraded,ac_at_1,ac_at_3,ac_at_5,avg_at_5,ac_at_1_answered,ac_at_3_answered,completion_rate,abstention_rate,failure_rate,error_recovery_rate,incorrect_confident_under_failure,evidence_validation_failures,mean_latency_ms,p95_latency_ms,total_retries,mean_retries,total_input_tokens,total_output_tokens,total_tokens,total_tool_calls,total_llm_calls,total_estimated_cost_usd,metrics_worker_mean_ms,logs_worker_mean_ms,traces_worker_mean_ms
+single_agent_baseline,True,True,12,12,12,0,0,0,0.8333,0.9167,0.9167,0.9,0.8333,0.9167,1.0,0.0,0.0,,0,0,1833.0,6230.85,0,0.0,0,0,0,120,12,0.0,,,
+multi_agent_healthy,True,True,12,12,12,0,0,0,0.75,0.8333,0.8333,0.8167,0.75,0.8333,1.0,0.0,0.0,,0,0,1037.25,1096.2,0,0.0,0,0,0,204,60,0.0,574.58,828.67,974.83
+multi_agent_failure_no_recovery,True,True,12,0,0,0,12,0,0.0,0.0,0.0,0.0,,,0.0,0.0,1.0,0.0,0,0,1292.25,5040.8,0,0.0,0,0,0,34,18,0.0,283.5,597.0,716.0
+multi_agent_failure_recovery,True,True,12,12,12,0,0,6,0.6667,0.8333,0.8333,0.7833,0.6667,0.8333,1.0,0.0,0.0,1.0,1,0,3352.92,10253.15,12,1.0,0,0,0,170,54,0.0,341.4,758.8,950.2
