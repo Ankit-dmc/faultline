@@ -20,11 +20,11 @@ export function EvaluationView({ evalData }: { evalData: EvalResultsResponse | n
       <div className="panel panel-body">
         <h2 style={{ marginTop: 0 }}>Benchmark Evaluation Not Run Yet</h2>
         <p style={{ color: 'var(--text-secondary)' }}>
-          Exported cohort results were not found. Run the evaluator locally using Gemini or the
+          Exported cohort results were not found. Run the evaluator locally using Ollama or the
           offline fixture dry-run:
         </p>
         <pre className="evidence-pre">
-          PYTHONPATH=backend .venv/bin/python -m faultline.eval.runner --provider gemini --out eval/results
+          PYTHONPATH=backend .venv/bin/python -m faultline.eval.runner --provider fixture --max-cases 1 --out eval/results
         </pre>
       </div>
     );
@@ -42,12 +42,12 @@ export function EvaluationView({ evalData }: { evalData: EvalResultsResponse | n
           were produced with <span className="mono">{manifest.model_id}</span> over the{' '}
           <strong>{manifest.scored_case_ids.length}-case frozen subset</strong> (out of{' '}
           {manifest.full_dataset_n_cases} full RE2-OB cases) to validate pipeline scoring and
-          recovery—not real Gemini API accuracy. Run with <span className="mono">GEMINI_API_KEY</span>{' '}
-          to populate live Gemini scores.
+          recovery—not real Ollama API accuracy. Run with an installed local Ollama model{' '}
+          to populate live Ollama scores.
         </div>
       ) : (
         <div className="banner">
-          <strong>Live Gemini Benchmark ({manifest.model_id}):</strong> Scored on{' '}
+          <strong>Live Ollama Benchmark ({manifest.model_id}):</strong> Scored on{' '}
           {manifest.scored_case_ids.length} frozen cohort cases (subset of{' '}
           {manifest.full_dataset_n_cases} RE2-OB cases). Dataset revision:{' '}
           <span className="mono">{manifest.dataset_revision}</span>.

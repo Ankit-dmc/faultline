@@ -1,7 +1,7 @@
 """Explicitly labeled offline deterministic fixture provider.
 
 Used ONLY for automated testing, failure-injection verification, and UI demos
-without an API key. Never presented as Gemini output or real benchmark scores.
+without an API key. Never presented as model output or real benchmark scores.
 It inspects only blind CaseToolkit evidence outputs (never ground truth).
 """
 
@@ -147,7 +147,7 @@ class FixtureProvider:
                 suggested_tools=["call_graph", "trace_summary", "rank_anomalies"],
             ),
             uncertainties=[
-                "Fixture mode active: deterministic evidence summarization, not live Gemini inference."
+                "Fixture mode active: deterministic evidence summarization, not local model inference."
             ],
         )
         return plan, self._usage()

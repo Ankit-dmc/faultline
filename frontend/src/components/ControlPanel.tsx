@@ -14,8 +14,8 @@ interface Props {
   health: HealthInfo | null;
   selectedCaseId: string;
   onSelectCaseId: (id: string) => void;
-  provider: 'fixture' | 'gemini';
-  onProviderChange: (p: 'fixture' | 'gemini') => void;
+  provider: 'fixture' | 'ollama';
+  onProviderChange: (p: 'fixture' | 'ollama') => void;
   architecture: 'multi_agent' | 'single_agent';
   onArchitectureChange: (a: 'multi_agent' | 'single_agent') => void;
   failure: FailureInjectionConfig;
@@ -52,7 +52,7 @@ export function ControlPanel({
   const scoredSet = new Set(cohort?.scored_case_ids ?? []);
   const devSet = new Set(cohort?.dev_case_ids ?? []);
   const selectedCase = cases.find((c) => c.case_id === selectedCaseId);
-  const geminiReady = Boolean(health?.gemini_configured);
+  const ollamaReady = Boolean(health?.ollama_configured);
 
   const updateFailure = (patch: Partial<FailureInjectionConfig>) => {
     const next = { ...failure, ...patch };
@@ -111,12 +111,12 @@ export function ControlPanel({
             id="provider-select"
             className="field-control"
             value={provider}
-            onChange={(e) => onProviderChange(e.target.value as 'fixture' | 'gemini')}
+            onChange={(e) => onProviderChange(e.target.value as 'fixture' | 'ollama')}
           >
             <option value="fixture">Offline Deterministic Fixture (No API Key)</option>
-            <option value="gemini" disabled={!geminiReady}>
-              Gemini Live ({health?.gemini_model ?? 'gemini-2.5-flash'})
-              {!geminiReady ? ' — API key missing' : ''}
+            <option value="ollama" disabled={!ollamaReady}>
+              Optional local AI ({health?.ollama_model ?? 'qwen2.5:1.5b'})
+              {!ollamaReady ? ' — local service unavailable' : ''}
             </option>
           </select>
         </div>
@@ -133,7 +133,7 @@ export function ControlPanel({
               onArchitectureChange(e.target.value as 'multi_agent' | 'single_agent')
             }
           >
-            <option value="multi_agent">5-Agent LangGraph (Parallel Fan-Out)</option>
+            <option value="multi_agent" disabled={provider === 'ollama'}>5-Agent LangGraph (Parallel Fan-Out)</option>
             <option value="single_agent">Single-Agent Baseline (All Modalities)</option>
           </select>
         </div>

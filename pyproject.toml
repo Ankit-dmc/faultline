@@ -14,8 +14,6 @@ dependencies = [
     "langgraph-checkpoint==4.4.2",
     "langgraph-checkpoint-sqlite==3.2.0",
     "langchain-core==1.9.6",
-    "langchain-google-genai==4.6.1",
-    "google-genai==3.12.0",
     "fastapi==0.168.4",
     "uvicorn==0.58.0",
     "sse-starlette==4.0.1",
@@ -27,6 +25,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+ui = ["streamlit==1.69.0"]
 dev = [
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
@@ -39,3 +38,8 @@ where = ["backend"]
 pythonpath = ["backend"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.setuptools.package-data]
+"faultline.ui" = ["*.html"]

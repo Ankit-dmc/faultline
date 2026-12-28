@@ -42,14 +42,14 @@ export function App() {
   const [evalData, setEvalData] = useState<EvalResultsResponse | null>(null);
 
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
-  const [provider, setProvider] = useState<'fixture' | 'gemini'>('fixture');
+  const [provider, setProvider] = useState<'fixture' | 'ollama'>('fixture');
   const [architecture, setArchitecture] = useState<'multi_agent' | 'single_agent'>('multi_agent');
   const [failure, setFailure] = useState<FailureInjectionConfig>({
     target_node: null,
     mode: 'none',
     invalid_variant: 'nonexistent_evidence_id',
     timeout_delay_s: 2.0,
-    worker_timeout_s: 1.0,
+    worker_timeout_s: null,
     recovery_enabled: true,
     max_attempts: 3,
     fail_attempts: null,
@@ -63,6 +63,7 @@ export function App() {
   const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const providerInitialized = useRef(false);
   const unsubRef = useRef<(() => void) | null>(null);
   const runStartPerfRef = useRef<number>(0);
   const tabBaseId = useId();
@@ -76,8 +77,12 @@ export function App() {
         getEvalResults().catch(() => null),
       ]);
       setHealth(h);
-      if (h.default_provider === 'gemini' && h.gemini_configured) {
-        setProvider('gemini');
+      if (!providerInitialized.current) {
+        providerInitialized.current = true;
+        if (h.default_provider === 'ollama' && h.ollama_configured) {
+          setProvider('ollama');
+          setArchitecture('single_agent');
+        }
       }
       setCases(c.cases);
       setCohort(c.cohort);
@@ -96,10 +101,9 @@ export function App() {
 
   useEffect(() => {
     void refreshMetadata();
-    return () => {
-      unsubRef.current?.();
-    };
-  }, [refreshMetadata]);
+  }, []);
+
+  useEffect(() => () => unsubRef.current?.(), []);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -109,7 +113,7 @@ export function App() {
     return () => window.clearInterval(handle);
   }, [isRunning]);
 
-  const attachStream = useCallback((runId: string) => {
+  const attachStream = useCallback((runId: string, after = 0) => {
     unsubRef.current?.();
     setIsRunning(true);
     runStartPerfRef.current = performance.now();
@@ -121,7 +125,14 @@ export function App() {
       },
       async () => {
         try {
-          const finalRun = await getRun(runId);
+          let finalRun = await getRun(runId);
+          for (let i = 0; i < 40 && ['running', 'queued'].includes(finalRun.status); i++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            finalRun = await getRun(runId);
+          }
+          if (['running', 'queued'].includes(finalRun.status)) {
+            throw new Error('Run summary is still being saved. Reload to check run history.');
+          }
           setLive(hydrateFromRunSummary(finalRun));
           setElapsedMs(finalRun.wall_time_ms);
           const { runs: updated } = await listRuns(40);
@@ -136,13 +147,18 @@ export function App() {
         setErrorMsg(err instanceof Error ? err.message : 'SSE connection error');
         setIsRunning(false);
       },
+      after,
     );
   }, []);
 
   const handleRun = async () => {
     setErrorMsg(null);
-    setLive(createInitialLiveView());
+    const pending = createInitialLiveView();
+    pending.runStatus = 'running';
+    if (architecture === 'single_agent') pending.nodes.baseline.status = 'running';
+    setLive(pending);
     setElapsedMs(0);
+    setIsRunning(true);
     try {
       const resp = await startRun({
         case_id: selectedCaseId,
@@ -153,6 +169,7 @@ export function App() {
       });
       attachStream(resp.run_id);
     } catch (err) {
+      setIsRunning(false);
       setErrorMsg(err instanceof Error ? err.message : 'Failed to start investigation');
     }
   };
@@ -162,7 +179,7 @@ export function App() {
     setErrorMsg(null);
     try {
       const resp = await resumeRun(live.runId, true);
-      attachStream(resp.run_id);
+      attachStream(resp.run_id, Math.max(0, ...live.events.map(e => e.seq)));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to resume checkpoint');
     }
@@ -180,13 +197,15 @@ export function App() {
           ...failure,
           target_node: null,
           mode: 'none',
+          worker_timeout_s: null,
         },
       });
       // Wait for healthy run to settle, then trigger injected-failure run and stream it
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 1200; i++) {
         await new Promise((r) => setTimeout(r, 250));
         const cur = await getRun(healthyResp.run_id);
         if (cur.status !== 'running' && cur.status !== 'queued') break;
+        if (i === 1199) throw new Error('Healthy run is still running. Check run history before retrying.');
       }
       setLive(createInitialLiveView());
       const faultyResp = await startRun({
@@ -243,8 +262,8 @@ export function App() {
         <div className="header-meta">
           <span className={`pill ${provider === 'fixture' ? 'pill-warning' : 'pill-live'}`}>
             {provider === 'fixture'
-              ? 'FIXTURE PROVIDER (NO GEMINI)'
-              : `GEMINI LIVE: ${health?.gemini_model ?? 'gemini-2.5-flash'}`}
+              ? 'FIXTURE DEMO (NO MODEL)'
+              : `LOCAL AI: ${health?.ollama_model ?? 'qwen2.5:1.5b'}`}
           </span>
           <span className="pill mono">
             {health?.dataset.ready
@@ -270,7 +289,13 @@ export function App() {
               selectedCaseId={selectedCaseId}
               onSelectCaseId={setSelectedCaseId}
               provider={provider}
-              onProviderChange={setProvider}
+              onProviderChange={(next) => {
+                setProvider(next);
+                if (next === 'ollama') {
+                  setArchitecture('single_agent');
+                  setPauseBeforeJudge(false);
+                }
+              }}
               architecture={architecture}
               onArchitectureChange={setArchitecture}
               failure={failure}
@@ -302,6 +327,7 @@ export function App() {
                 </div>
                 <ExecutionGraph
                   live={live}
+                  architecture={architecture}
                   selectedNode={selectedNode}
                   onSelectNode={setSelectedNode}
                 />

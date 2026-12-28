@@ -20,13 +20,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    provider: Literal["fixture", "gemini"] = Field(
+    provider: Literal["fixture", "ollama"] = Field(
         default="fixture", alias="FAULTLINE_PROVIDER"
     )
-    gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
-    google_api_key: str | None = Field(default=None, alias="GOOGLE_API_KEY")
-    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
-    gemini_temperature: float = Field(default=0.0, alias="GEMINI_TEMPERATURE")
+    ollama_model: str = Field(default="qwen2.5:1.5b", alias="OLLAMA_MODEL")
 
     tasks_dir: Path = Field(
         default=PROJECT_ROOT / "agent_tasks" / "re2-ob", alias="FAULTLINE_TASKS_DIR"
@@ -61,18 +58,10 @@ class Settings(BaseSettings):
     max_llm_calls_per_run: int = Field(
         default=15, alias="FAULTLINE_MAX_LLM_CALLS_PER_RUN"
     )
-    max_cost_usd_per_run: float = Field(
-        default=0.25, alias="FAULTLINE_MAX_COST_USD_PER_RUN"
-    )
-
     allowed_origins: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173",
         alias="FAULTLINE_ALLOWED_ORIGINS",
     )
-
-    @property
-    def effective_gemini_api_key(self) -> str | None:
-        return self.gemini_api_key or self.google_api_key
 
     @property
     def cors_origins(self) -> list[str]:

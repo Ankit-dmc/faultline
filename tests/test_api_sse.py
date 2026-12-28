@@ -58,3 +58,46 @@ async def test_api_run_sse_and_state_consistency(synthetic_blind_env) -> None:
         fetched = await client.get(f"/api/runs/{run_id}")
         assert fetched.status_code == 200
         assert fetched.json()["verdict"]["ranked_services"] == run_data["verdict"]["ranked_services"]
+
+
+async def test_resumed_stream_excludes_old_checkpoint(synthetic_blind_env):
+    app = create_app(synthetic_blind_env['settings'])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        paused = (await client.post('/api/runs?wait=true', json={
+            'case_id': 're2-ob-0001', 'provider': 'fixture',
+            'interrupt_before': ['judge'],
+        })).json()
+        url = '/api/runs/' + paused['run_id']
+        prior = (await client.get(url + '/events')).text
+        events = [json.loads(line[5:]) for line in prior.splitlines() if line.startswith('data:')]
+        cursor = max(e['seq'] for e in events)
+        resumed = await client.post(url + '/resume?wait=true')
+        assert resumed.status_code == 200
+        stream = (await client.get(url + '/events?after=' + str(cursor))).text
+        assert 'checkpoint_resumed' in stream
+        assert 'checkpoint_saved' not in stream
+        assert 'run_completed' in stream
+
+
+async def test_async_resume_marks_running_before_response(synthetic_blind_env, monkeypatch):
+    import asyncio
+    import importlib
+    module = importlib.import_module('faultline.api.app')
+    app = create_app(synthetic_blind_env['settings'])
+    gate = asyncio.Event()
+    real_resume = module.resume_run
+    async def delayed_resume(**kwargs):
+        await gate.wait()
+        return await real_resume(**kwargs)
+    monkeypatch.setattr(module, 'resume_run', delayed_resume)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        paused = (await client.post('/api/runs?wait=true', json={
+            'case_id': 're2-ob-0001', 'provider': 'fixture', 'interrupt_before': ['judge'],
+        })).json()
+        url = '/api/runs/' + paused['run_id']
+        assert (await client.post(url + '/resume')).status_code == 200
+        assert (await client.get(url)).json()['status'] == 'running'
+        assert (await client.post(url + '/resume')).status_code == 409
+        task = app.state.active_tasks[paused['run_id']]
+        gate.set()
+        await task

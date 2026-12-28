@@ -61,9 +61,9 @@ export interface CohortMetadata {
 
 export interface HealthInfo {
   status: string;
-  default_provider: 'fixture' | 'gemini';
-  gemini_configured: boolean;
-  gemini_model: string;
+  default_provider: 'fixture' | 'ollama';
+  ollama_configured: boolean;
+  ollama_model: string;
   dataset: {
     ready: boolean;
     n_cases: number;
@@ -161,6 +161,9 @@ export interface ValidationReport {
 }
 
 export interface JudgeVerdict {
+  provisional_services?: string[];
+  abstention_reason?: string;
+  next_check?: string;
   decision: 'accept' | 'reinvestigate' | 'degraded' | 'abstain' | 'failed';
   round_num: number;
   attempt: number;

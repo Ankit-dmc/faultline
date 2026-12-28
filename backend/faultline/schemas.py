@@ -257,6 +257,8 @@ class JudgeLLMOutput(BaseModel):
     reinvestigate_focus: str = ""
     unavailable_evidence: list[str] = Field(default_factory=list)
     uncertainties: list[str] = Field(default_factory=list)
+    abstention_reason: str = ""
+    next_check: str = ""
     rationale: str = ""
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
 
@@ -268,6 +270,7 @@ class JudgeVerdict(BaseModel):
     round_num: int = 1
     attempt: int = 1
     ranked_services: list[str] = Field(default_factory=list)
+    provisional_services: list[str] = Field(default_factory=list)
     cited_evidence_ids: list[str] = Field(default_factory=list)
     verified_evidence_ids: list[str] = Field(default_factory=list)
     unverified_claims: list[str] = Field(default_factory=list)
@@ -275,6 +278,8 @@ class JudgeVerdict(BaseModel):
     uncertainties: list[str] = Field(default_factory=list)
     reinvestigate_targets: list[WorkerRole] = Field(default_factory=list)
     reinvestigate_focus: str = ""
+    abstention_reason: str = ""
+    next_check: str = ""
     rationale: str = ""
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     is_degraded: bool = False
@@ -304,7 +309,7 @@ class InvestigationRequest(BaseModel):
     """API request payload to launch a FaultLine investigation run."""
 
     case_id: str
-    provider: Optional[Literal["fixture", "gemini"]] = None
+    provider: Optional[Literal["fixture", "ollama"]] = None
     model_id: Optional[str] = None
     architecture: Literal["multi_agent", "single_agent"] = "multi_agent"
     failure_injection: FailureInjectionConfig = Field(

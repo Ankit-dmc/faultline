@@ -143,6 +143,8 @@ async def execute_run(
     max_reinvestigations: Optional[int] = None,
 ) -> RunSummary:
     """Execute one complete or interrupted FaultLine investigation and persist to SQLite."""
+    if (provider.provider_name if provider else provider_name or settings.provider) == "ollama" and architecture != "single_agent":
+        raise ValueError("Local AI supports single_agent only to limit CPU use; use fixture for multi-agent demos")
     tasks_dir = settings.resolve_path(settings.tasks_dir)
     case_dir = get_case_dir(tasks_dir, case_id)
     chosen_provider = provider or build_provider(

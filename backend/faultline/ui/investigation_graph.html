@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#223049;background:#fff;font:14px/1.55 'Avenir Next','Segoe UI',sans-serif}
+.workspace{border:1px solid #dce3ed;border-radius:12px;overflow:hidden}.heading{padding:18px 22px 0}h2{font-size:19px;margin:0}p{margin:6px 0;color:#59677b;max-width:85ch}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:12px;padding:10px 22px}.legend span:before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa8bc;margin-right:6px}.legend .cited:before{background:#2459cd}.legend .uncertain:before{background:#946200}.legend .error:before{background:#b42336}
+.scroll{overflow-x:auto;background:radial-gradient(#dce3ed .7px,transparent .7px);background-size:18px 18px}.canvas{position:relative;width:1030px;height:350px;margin:auto}svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}path{fill:none;stroke:#b8c4d5;stroke-width:1.5}path.cited{stroke:#2459cd;stroke-width:2}path.active{stroke-width:3}
+.node{position:absolute;width:170px;min-height:62px;padding:10px 12px;border:1px solid #bbc8da;border-radius:8px;background:#fff;text-align:left;cursor:pointer;color:#223049;font:inherit;box-shadow:0 2px 3px #22304908}.node strong{display:block;font-size:14px}.node span{display:block;font-size:11px;margin-top:3px;overflow-wrap:anywhere}.node.cited{border-left:4px solid #2459cd}.node.uncertain{border-left:4px solid #946200}.node.error{border-left:4px solid #b42336}.node:hover{background:#f0f5ff}.node[aria-pressed=true]{outline:2px solid #2459cd;outline-offset:3px;background:#edf3ff}.node:focus-visible,summary:focus-visible{outline:3px solid #2459cd;outline-offset:3px}
+.inspector{border-top:1px solid #dce3ed;padding:18px 22px;min-height:220px}.inspector h3{font-size:17px;margin:0 0 8px}.body{white-space:pre-wrap;overflow-wrap:anywhere;max-width:90ch;line-height:1.65}.record{margin-top:10px;border:1px solid #dce3ed;border-radius:6px;padding:8px 12px}summary{cursor:pointer;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monospace;max-height:300px;overflow:auto;background:#f5f7fb;padding:12px}.status{font-size:12px;color:#59677b;margin-bottom:8px}@media(max-width:600px){.heading,.inspector{padding-left:14px;padding-right:14px}.legend{padding-left:14px}.canvas{margin:0}}
+</style></head><body>
+<div class="workspace"><header class="heading"><h2>Investigation graph</h2><p>Select a node to inspect its evidence or recorded judgment. Connections show evidence flow, not proven causes.</p></header>
+<div class="legend" aria-label="Graph legend"><span>Collected</span><span class="cited">Citation ID matched</span><span class="uncertain">Uncertain / paused</span><span class="error">Failed / unmatched</span></div>
+<div class="scroll" tabindex="0" aria-label="Investigation graph. Scroll horizontally on narrow screens."><div class="canvas"><svg aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" style="fill:#7d8fa9;stroke:none"/></marker></defs><g id="edges"></g></svg><div id="nodes" role="group" aria-label="Investigation nodes"></div></div></div>
+<section class="inspector" aria-label="Selected node details" aria-live="polite"><h3 id="detail-title"></h3><div class="status" id="detail-status"></div><div class="body" id="detail-body"></div><div id="detail-records"></div></section></div>
+<script type="application/json" id="graph-data">__GRAPH_DATA__</script>
+<script>
+const data=JSON.parse(document.getElementById('graph-data').textContent);
+const nodes=new Map(data.nodes.map(n=>[n.id,n]));
+const buttons=new Map();
+function select(id){
+ const node=nodes.get(id);
+ buttons.forEach((b,key)=>b.setAttribute('aria-pressed',String(key===id)));
+ document.querySelectorAll('#edges path').forEach(p=>p.classList.toggle('active',p.dataset.source===id||p.dataset.target===id));
+ document.getElementById('detail-title').textContent=node.title;
+ document.getElementById('detail-status').textContent=node.status;
+ document.getElementById('detail-body').textContent=node.body;
+ const records=document.getElementById('detail-records'); records.replaceChildren();
+ node.records.forEach(r=>{
+  const detail=document.createElement('details'); detail.className='record';
+  const summary=document.createElement('summary');summary.textContent=r.id+' · '+r.tool+' · '+(r.ok?'Collected':'Failed')+' · '+r.citation;
+  const pre=document.createElement('pre');pre.textContent=JSON.stringify(r.preview,null,2);
+  detail.append(summary,pre);records.append(detail);
+ });
+}
+data.edges.forEach(e=>{
+ const a=nodes.get(e.source),b=nodes.get(e.target),x=a.x+170,y=a.y+31,tx=b.x,ty=b.y+31,m=(x+tx)/2;
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+ path.setAttribute('d',`M ${x} ${y} C ${m} ${y}, ${m} ${ty}, ${tx} ${ty}`);
+ path.setAttribute('marker-end','url(#arrow)');path.classList.toggle('cited',e.cited);
+ path.dataset.source=e.source;path.dataset.target=e.target;document.getElementById('edges').append(path);
+});
+data.nodes.forEach(n=>{
+ const button=document.createElement('button');button.type='button';button.className='node '+n.tone;
+ button.style.left=n.x+'px';button.style.top=n.y+'px';button.setAttribute('aria-controls','detail-body');
+ const title=document.createElement('strong');title.textContent=n.title;const status=document.createElement('span');status.textContent=n.status;
+ button.append(title,status);button.addEventListener('click',()=>select(n.id));buttons.set(n.id,button);document.getElementById('nodes').append(button);
+});
+select('outcome');
+</script></body></html>

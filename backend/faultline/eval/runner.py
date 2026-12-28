@@ -27,8 +27,7 @@ def _package_versions() -> dict[str, str]:
         "langgraph",
         "langgraph-checkpoint",
         "langgraph-checkpoint-sqlite",
-        "langchain-google-genai",
-        "google-genai",
+        "httpx",
         "pydantic",
         "fastapi",
     ]
@@ -121,6 +120,8 @@ async def run_benchmark_suite(
     max_cases: Optional[int] = None,
 ) -> dict[str, Any]:
     """Run all four benchmark configurations plus invalid-evidence and resume demos."""
+    if (provider_name or settings.provider) == "ollama":
+        raise ValueError("The four-configuration benchmark is fixture-only. Use a single-agent UI investigation for local AI.")
     tasks_dir = settings.resolve_path(settings.tasks_dir)
     answers_path = settings.resolve_path(settings.answers_path)
     cohort_path = settings.resolve_path(settings.cohort_path)
@@ -247,11 +248,11 @@ async def run_benchmark_suite(
 
     manifest = {
         "generated_at": utc_now_iso(),
-        "benchmark_mode": "fixture_dry_run" if provider.is_fixture else "real_gemini",
+        "benchmark_mode": "fixture_dry_run" if provider.is_fixture else "real_ollama",
         "is_fixture": provider.is_fixture,
         "provider": provider.provider_name,
         "model_id": provider.model_id,
-        "temperature": settings.gemini_temperature,
+        "temperature": 0.0,
         "dataset": cohort["dataset"],
         "dataset_revision": cohort["dataset_revision"],
         "full_dataset_n_cases": cohort["full_dataset_n_cases"],
@@ -304,7 +305,7 @@ async def run_benchmark_suite(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run FaultLine benchmark evaluation")
-    parser.add_argument("--provider", choices=["fixture", "gemini"], default=None)
+    parser.add_argument("--provider", choices=["fixture", "ollama"], default=None)
     parser.add_argument("--model", default=None)
     parser.add_argument("--out", default="eval/results")
     parser.add_argument("--max-cases", type=int, default=None)

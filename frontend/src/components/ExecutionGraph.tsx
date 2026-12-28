@@ -76,12 +76,15 @@ export function ExecutionGraph({
   live,
   selectedNode,
   onSelectNode,
+  architecture = 'multi_agent',
 }: {
   live: LiveRunView;
+  architecture?: 'single_agent' | 'multi_agent';
   selectedNode: string;
   onSelectNode: (node: string) => void;
 }) {
   const n = live.nodes;
+  const single = (live.summary?.architecture ?? architecture) === 'single_agent';
 
   const makeNode = (
     id: GraphNodeKey,
@@ -103,7 +106,7 @@ export function ExecutionGraph({
     },
   });
 
-  const nodes: Node<FlowNodeData>[] = [
+  const nodes: Node<FlowNodeData>[] = single ? [makeNode('baseline', 'Local Investigator', 'Metrics, logs & traces', 20, 50)] : [
     makeNode('planner', 'Planner', 'Decompose & dispatch', 20, 125),
     makeNode('metrics', 'Metrics Agent', 'BARO & series spikes', 260, 15),
     makeNode('logs', 'Logs Agent', 'Templates & errors', 260, 125),
@@ -113,7 +116,7 @@ export function ExecutionGraph({
   ];
 
   const workerIds: Array<'metrics' | 'logs' | 'traces'> = ['metrics', 'logs', 'traces'];
-  const edges: Edge[] = [
+  const edges: Edge[] = single ? [] : [
     ...workerIds.map((w) => ({
       id: `planner-${w}`,
       source: 'planner',
@@ -156,8 +159,9 @@ export function ExecutionGraph({
   ];
 
   return (
-    <div className="graph-stage" aria-label="LangGraph multi-agent execution topology">
+    <div className="graph-stage" aria-label={single ? "Single-agent execution topology" : "LangGraph multi-agent execution topology"}>
       <ReactFlow
+        key={single ? 'single' : 'multi'}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}

@@ -19,7 +19,7 @@ from faultline.schemas import (
 
 
 class LLMProvider(Protocol):
-    """Unified async interface implemented by GeminiProvider and FixtureProvider."""
+    """Unified async interface implemented by OllamaProvider and FixtureProvider."""
 
     provider_name: str
     model_id: str

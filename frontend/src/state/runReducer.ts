@@ -1,6 +1,6 @@
 import type { NodeStatus, RunEvent, RunSummary } from '../types';
 
-export type GraphNodeKey = 'planner' | 'metrics' | 'logs' | 'traces' | 'aggregate' | 'judge';
+export type GraphNodeKey = 'planner' | 'metrics' | 'logs' | 'traces' | 'aggregate' | 'judge' | 'baseline';
 
 export interface NodeLiveState {
   status: NodeStatus;
@@ -34,6 +34,7 @@ export function createInitialLiveView(): LiveRunView {
     runId: null,
     runStatus: 'queued',
     nodes: {
+      baseline: INITIAL_NODE(),
       planner: INITIAL_NODE(),
       metrics: INITIAL_NODE(),
       logs: INITIAL_NODE(),
@@ -48,6 +49,7 @@ export function createInitialLiveView(): LiveRunView {
 }
 
 export function mapNodeName(rawNode: string): GraphNodeKey | null {
+  if (rawNode === 'baseline') return 'baseline';
   if (rawNode === 'planner') return 'planner';
   if (rawNode === 'metrics' || rawNode === 'metrics_worker') return 'metrics';
   if (rawNode === 'logs' || rawNode === 'logs_worker') return 'logs';
@@ -121,6 +123,9 @@ export function hydrateFromRunSummary(summary: RunSummary): LiveRunView {
   view.summary = summary;
 
   const nodes = { ...view.nodes };
+  if (summary.architecture === 'single_agent') {
+    nodes.baseline = { ...nodes.baseline, status: summary.status, durationMs: summary.wall_time_ms };
+  }
   for (const [k, st] of Object.entries(summary.node_statuses)) {
     const key = mapNodeName(k);
     if (key) {

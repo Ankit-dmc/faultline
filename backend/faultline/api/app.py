@@ -54,11 +54,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 dataset_info = {"ready": True, **verify_blind_export(tasks_dir)}
             except Exception as exc:
                 dataset_info = {"ready": False, "error": str(exc)}
+        import httpx
+        local_ready = False
+        try:
+            async with httpx.AsyncClient(timeout=0.5, trust_env=False) as client:
+                response = await client.get("http://127.0.0.1:11434/api/tags")
+                response.raise_for_status()
+                local_ready = any(m.get("name") == cfg.ollama_model for m in response.json().get("models", []))
+        except (httpx.HTTPError, ValueError, TypeError):
+            pass
         return {
             "status": "ok",
             "default_provider": cfg.provider,
-            "gemini_configured": bool(cfg.effective_gemini_api_key),
-            "gemini_model": cfg.gemini_model,
+            "ollama_configured": local_ready,
+            "ollama_model": cfg.ollama_model,
             "dataset": dataset_info,
             "budgets": {
                 "worker_timeout_s": cfg.worker_timeout_s,
@@ -91,12 +100,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         wait: bool = Query(default=False),
     ) -> dict[str, Any]:
         provider_name = req.provider or cfg.provider
-        if provider_name == "gemini" and not cfg.effective_gemini_api_key:
-            raise HTTPException(
-                status_code=400,
-                detail="Gemini provider requested, but GEMINI_API_KEY / GOOGLE_API_KEY is not set.",
-            )
-
+        if provider_name == "ollama" and req.architecture != "single_agent":
+            raise HTTPException(status_code=400, detail="Local AI supports single_agent only; use fixture for multi-agent demos")
         run_id = f"run-{uuid.uuid4().hex[:10]}"
         thread_id = req.thread_id or f"thread-{run_id}"
 
@@ -130,6 +135,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         wait: bool = Query(default=False),
         clear_interruption: bool = Query(default=True),
     ) -> dict[str, Any]:
+        if run_id in active_tasks:
+            raise HTTPException(status_code=409, detail="Run is already active")
         existing = await store.get_run(run_id)
         if existing is None:
             raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found")
@@ -148,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             summary = await _resumer()
             return summary.model_dump()
 
+        await store.save_run(existing.model_copy(update={"status": "running"}))
         task = asyncio.create_task(_resumer())
         active_tasks[run_id] = task
         task.add_done_callback(lambda _t: active_tasks.pop(run_id, None))
@@ -170,9 +178,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return run.model_dump()
 
     @app.get("/api/runs/{run_id}/events")
-    async def stream_run_events(run_id: str) -> EventSourceResponse:
+    async def stream_run_events(run_id: str, after: int = Query(default=0, ge=0)) -> EventSourceResponse:
         async def event_generator():
             async for ev in store.subscribe(run_id):
+                if ev.seq <= after:
+                    continue
                 yield {
                     "event": ev.event_type,
                     "id": str(ev.seq),

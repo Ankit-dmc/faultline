@@ -41,7 +41,7 @@ export function getRun(runId: string): Promise<RunSummary> {
 
 export function startRun(payload: {
   case_id: string;
-  provider: 'fixture' | 'gemini';
+  provider: 'fixture' | 'ollama';
   architecture: 'multi_agent' | 'single_agent';
   failure_injection: FailureInjectionConfig;
   interrupt_before?: string[];
@@ -73,8 +73,9 @@ export function subscribeRunEvents(
   onEvent: (ev: RunEvent) => void,
   onEnd: () => void,
   onError: (err: unknown) => void,
+  after = 0,
 ): () => void {
-  const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/events`);
+  const es = new EventSource(`/api/runs/${encodeURIComponent(runId)}/events?after=${after}`);
   const eventTypes = [
     'run_started',
     'node_started',
@@ -116,13 +117,8 @@ export function subscribeRunEvents(
     es.addEventListener(t, handle);
   }
   es.onerror = () => {
-    // EventSource fires error cleanly when server closes stream at end of run
-    if (es.readyState === EventSource.CLOSED) {
-      onEnd();
-    } else {
-      es.close();
-      onEnd();
-    }
+    es.close();
+    onError(new Error('Live updates disconnected. Reload to view the saved run.'));
   };
 
   return () => es.close();

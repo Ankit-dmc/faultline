@@ -91,7 +91,7 @@ async def run_single_agent_baseline(
             )
         )
 
-    # Drill into top metric/trace suspects up to 2 extra tool calls for fair depth
+    # Drill into two metric suspects; local AI also checks one trace suspect directly.
     extra_calls: list[tuple[str, dict]] = []
     for rec in toolkit.records:
         if rec.tool_name == "rank_anomalies" and rec.args.get("modality") == "metrics" and rec.ok:
@@ -99,6 +99,16 @@ async def run_single_agent_baseline(
                 if item.get("name"):
                     extra_calls.append(("get_metric", {"name": item["name"], "points": 20}))
             break
+    if provider.provider_name == "ollama":
+        for rec in toolkit.records:
+            if rec.ok and rec.tool_name == "rank_anomalies" and rec.args.get("modality") == "trace_latency":
+                ranked = rec.result.get("ranked", [])
+                name = ranked[0].get("name", "") if ranked else ""
+                service = next((c for c in sorted(candidate_services, key=len, reverse=True)
+                                if name.startswith(c + "_")), None)
+                if service and len(toolkit.records) + len(extra_calls) < min(16, settings.max_tool_calls_per_run):
+                    extra_calls.append(("trace_summary", {"service": service, "top_k": 3}))
+                break
     for tool_name, args in extra_calls:
         ev = await asyncio.to_thread(toolkit.call_tool, tool_name, args)
         events.append(
@@ -118,7 +128,7 @@ async def run_single_agent_baseline(
     try:
         llm_out, llm_usage = await asyncio.wait_for(
             provider.generate_baseline(summary, toolkit.records),
-            timeout=settings.judge_timeout_s,
+            timeout=90 if provider.provider_name == "ollama" else settings.judge_timeout_s,
         )
         valid_ranked = []
         for c in llm_out.ranked_services:
@@ -128,12 +138,31 @@ async def run_single_agent_baseline(
                     valid_ranked.append(norm)
         ev_map = {e.evidence_id for e in toolkit.records}
         verified_eids = [eid for eid in llm_out.cited_evidence_ids if eid in ev_map]
-        is_abstained = llm_out.decision == "abstain" or not valid_ranked
+        unsupported_local = provider.provider_name == "ollama" and (
+            not verified_eids or len(verified_eids) != len(llm_out.cited_evidence_ids)
+            or not llm_out.rationale.strip()
+        )
+        local = provider.provider_name == "ollama"
+        cited_services = {service for rec in toolkit.records
+                          if rec.ok and rec.evidence_id in verified_eids and rec.tool_name != "describe_case"
+                          for service in rec.referenced_services}
+        if unsupported_local:
+            llm_out.uncertainties.append("Local model omitted valid evidence citations or an explanation.")
+        is_abstained = llm_out.decision == "abstain" or not valid_ranked or unsupported_local
+        provisional = [s for s in valid_ranked if s in cited_services] if local and is_abstained and not unsupported_local else []
+        abstention_reason = llm_out.abstention_reason
+        if local and is_abstained and not abstention_reason:
+            abstention_reason = ("Citation or explanation validation failed." if unsupported_local else
+                                 "No candidate service passed vocabulary validation." if not valid_ranked else
+                                 "The model chose abstention without specifying the unresolved causal question.")
         verdict = JudgeVerdict(
             decision="abstain" if is_abstained else "accept",
             round_num=1,
             attempt=1,
             ranked_services=[] if is_abstained else valid_ranked,
+            provisional_services=provisional,
+            abstention_reason=abstention_reason if is_abstained else "",
+            next_check=llm_out.next_check,
             cited_evidence_ids=llm_out.cited_evidence_ids,
             verified_evidence_ids=verified_eids,
             uncertainties=llm_out.uncertainties,

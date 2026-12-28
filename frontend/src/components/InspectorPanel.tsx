@@ -89,7 +89,7 @@ export function InspectorPanel({
               {summary.is_fixture && (
                 <div className="banner banner-warn" style={{ marginBlockEnd: '0.75rem' }}>
                   Offline deterministic fixture mode active — outputs summarize real blind
-                  telemetry deterministically and are not Gemini API inferences.
+                  telemetry deterministically and are not Ollama API inferences.
                 </div>
               )}
 
@@ -130,8 +130,21 @@ export function InspectorPanel({
                       Judge Rationale
                     </h3>
                     <p style={{ margin: 0, fontSize: '0.82rem' }}>{summary.verdict.rationale}</p>
+                    {summary.verdict.verified_evidence_ids.length > 0 && (
+                      <div>
+                        <h3>Cited evidence</h3>
+                        <p>These IDs match recorded tool outputs. Citation matching does not verify every claim in the explanation.</p>
+                        <ul>{summary.verdict.verified_evidence_ids.map(id => <li key={id}><code>{id}</code></li>)}</ul>
+                      </div>
+                    )}
                   </div>
 
+                  {!!summary.verdict.provisional_services?.length && (
+                    <div><h3>Unconfirmed leads</h3><p>{summary.verdict.provisional_services.join(', ')}</p>
+                    <p>Model-proposed leads mentioned in cited records, not accepted root causes.</p></div>
+                  )}
+                  {summary.verdict.abstention_reason && <p>Why it abstained: {summary.verdict.abstention_reason}</p>}
+                  {summary.verdict.next_check && <p>Suggested next check (not executed): {summary.verdict.next_check}</p>}
                   {summary.verdict.unavailable_evidence.length > 0 && (
                     <div className="banner banner-error">
                       <strong>Unavailable / Rejected Evidence:</strong>

@@ -8,6 +8,14 @@ agent_tasks/
 runs/*.sqlite*
 frontend/node_modules/
 frontend/dist/
+frontend/*.tsbuildinfo
 *.zip
 .DS_Store
 eval/fixture_dry_run/traces/
+
+*.egg-info/
+
+# Local planning notes and generated investigations
+docs/superpowers/
+eval/results/
+runs/
